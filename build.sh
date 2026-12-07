@@ -63,9 +63,17 @@ LIBBPF_LIBDIR="${LIBBPF_LIBDIR:-$LIBBPF_SRC/src}"
 
 mkdir -p "$OUT"
 
+# -target bpf does not inherit the host multiarch include path on Ubuntu,
+# so <linux/types.h> -> <asm/types.h> would fail without this.
+BPF_EXTRA_INCS=()
+if [[ -d "/usr/include/$(uname -m)-linux-gnu" ]]; then
+    BPF_EXTRA_INCS+=("-I/usr/include/$(uname -m)-linux-gnu")
+fi
+
 "$BPF_CC" -target bpf -D__TARGET_ARCH_arm64 -g -O2 \
     -I"$SRC" \
     -I"$LIBBPF_HEADERS" \
+    "${BPF_EXTRA_INCS[@]}" \
     -c "$SRC/hideport.bpf.c" \
     -o "$OUT/hideport.bpf.o"
 
