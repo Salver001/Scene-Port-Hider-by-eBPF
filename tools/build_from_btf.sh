@@ -53,23 +53,7 @@ if [[ -n "$btf_file" ]]; then
 elif [[ -f "$ROOT/src/vmlinux.h" ]]; then
     echo "==> Using existing src/vmlinux.h"
 else
-    cat >&2 <<EOF
-Missing target kernel BTF.
-
-Provide one of:
-  btf/vmlinux.btf
-  vmlinux.btf
-  src/vmlinux.h
-
-Recommended for GitHub Actions:
-  1. Pull BTF locally:
-       adb shell su -c 'cp /sys/kernel/btf/vmlinux /storage/emulated/0/Download/vmlinux.btf && chmod 0644 /storage/emulated/0/Download/vmlinux.btf'
-       adb pull /storage/emulated/0/Download/vmlinux.btf ./btf/vmlinux.btf
-       adb shell su -c 'rm -f /storage/emulated/0/Download/vmlinux.btf'
-  2. Commit btf/vmlinux.btf to your fork.
-  3. Run the build workflow.
-EOF
-    exit 1
+    echo "==> No target kernel BTF supplied; building without CO-RE (no src/vmlinux.h required)"
 fi
 
 echo "==> Building Android arm64 dependencies"
