@@ -1,6 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0
-#include "vmlinux.h"
-#include <bpf/bpf_core_read.h>
+/*
+ * No-BTF build.
+ *
+ * The only target-kernel-specific types this program needs are UAPI types
+ * (struct bpf_sock_addr, map enums) plus struct pt_regs, which has a fixed
+ * arm64 layout.  The original program used exactly three CO-RE reads
+ * (BPF_CORE_READ of the syscall-wrapper regs[] array); they are replaced by
+ * plain pointer dereferences below.
+ *
+ * As a result the object carries no .BTF.ext CO-RE relocations and libbpf
+ * does not need /sys/kernel/btf/vmlinux when loading it.
+ */
+#include <linux/types.h>
+
+/* arm64 kernel struct pt_regs: only the fields read by this program. */
+struct pt_regs {
+    __u64 regs[31];
+    __u64 sp;
+    __u64 pc;
+    __u64 pstate;
+};
+
+#include <linux/bpf.h>
 #include <bpf/bpf_endian.h>
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_tracing.h>
@@ -373,9 +394,9 @@ int hideport_bind_entry_arm64(struct pt_regs *ctx)
 {
     const struct pt_regs *syscall_regs = (const struct pt_regs *)PT_REGS_PARM1(ctx);
 
-    return record_bind_attempt((__s32)BPF_CORE_READ(syscall_regs, regs[0]),
-                               (const void *)BPF_CORE_READ(syscall_regs, regs[1]),
-                               (int)BPF_CORE_READ(syscall_regs, regs[2]));
+    return record_bind_attempt((__s32)syscall_regs->regs[0],
+                               (const void *)syscall_regs->regs[1],
+                               (int)syscall_regs->regs[2]);
 }
 
 SEC("kretprobe/__sys_bind")
@@ -444,8 +465,8 @@ int hideport_getsockname_entry_arm64(struct pt_regs *ctx)
 {
     const struct pt_regs *syscall_regs = (const struct pt_regs *)PT_REGS_PARM1(ctx);
 
-    return record_getsockname_user_addr((__s32)BPF_CORE_READ(syscall_regs, regs[0]),
-                                        BPF_CORE_READ(syscall_regs, regs[1]));
+    return record_getsockname_user_addr((__s32)syscall_regs->regs[0],
+                                        syscall_regs->regs[1]);
 }
 
 SEC("kretprobe/__sys_getsockname")
@@ -507,5 +528,5 @@ int hideport_close_entry_arm64(struct pt_regs *ctx)
 {
     const struct pt_regs *syscall_regs = (const struct pt_regs *)PT_REGS_PARM1(ctx);
 
-    return forget_fd((__s32)BPF_CORE_READ(syscall_regs, regs[0]));
+    return forget_fd((__s32)syscall_regs->regs[0]);
 }
