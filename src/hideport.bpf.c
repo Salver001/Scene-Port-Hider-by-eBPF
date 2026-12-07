@@ -13,14 +13,7 @@
  */
 #include <linux/types.h>
 
-/* arm64 kernel/user register frames: only regs[] is used by this program. */
-struct user_pt_regs {
-    __u64 regs[31];
-    __u64 sp;
-    __u64 pc;
-    __u64 pstate;
-};
-
+/* arm64 kernel struct pt_regs: only regs[] is used by this program. */
 struct pt_regs {
     __u64 regs[31];
     __u64 sp;
@@ -28,10 +21,15 @@ struct pt_regs {
     __u64 pstate;
 };
 
+/* Minimal register accessors, avoiding a hard dependency on bpf_tracing.h. */
+#define PT_REGS_PARM1(x) ((x)->regs[0])
+#define PT_REGS_PARM2(x) ((x)->regs[1])
+#define PT_REGS_PARM3(x) ((x)->regs[2])
+#define PT_REGS_RC(x)    ((x)->regs[0])
+
 #include <linux/bpf.h>
 #include <bpf/bpf_endian.h>
 #include <bpf/bpf_helpers.h>
-#include <bpf/bpf_tracing.h>
 
 #define REDIRECT_CONNECT_PORT 1
 #define IPV4_LOOPBACK_PREFIX 0x7f000000U
@@ -399,11 +397,15 @@ int hideport_bind_entry_direct(struct pt_regs *ctx)
 SEC("kprobe/__arm64_sys_bind")
 int hideport_bind_entry_arm64(struct pt_regs *ctx)
 {
-    const struct pt_regs *syscall_regs = (const struct pt_regs *)PT_REGS_PARM1(ctx);
+    __u64 x0 = PT_REGS_PARM1(ctx);
+    __u64 r0 = 0, r1 = 0, r2 = 0;
 
-    return record_bind_attempt((__s32)syscall_regs->regs[0],
-                               (const void *)syscall_regs->regs[1],
-                               (int)syscall_regs->regs[2]);
+    /* regs[0] is a scalar here; dereference it through a helper. */
+    bpf_probe_read_kernel(&r0, sizeof(r0), (const void *)x0);
+    bpf_probe_read_kernel(&r1, sizeof(r1), (const void *)(x0 + 8));
+    bpf_probe_read_kernel(&r2, sizeof(r2), (const void *)(x0 + 16));
+
+    return record_bind_attempt((__s32)r0, (const void *)r1, (int)r2);
 }
 
 SEC("kretprobe/__sys_bind")
@@ -470,10 +472,13 @@ int hideport_getsockname_entry_direct(struct pt_regs *ctx)
 SEC("kprobe/__arm64_sys_getsockname")
 int hideport_getsockname_entry_arm64(struct pt_regs *ctx)
 {
-    const struct pt_regs *syscall_regs = (const struct pt_regs *)PT_REGS_PARM1(ctx);
+    __u64 x0 = PT_REGS_PARM1(ctx);
+    __u64 r0 = 0, r1 = 0;
 
-    return record_getsockname_user_addr((__s32)syscall_regs->regs[0],
-                                        syscall_regs->regs[1]);
+    bpf_probe_read_kernel(&r0, sizeof(r0), (const void *)x0);
+    bpf_probe_read_kernel(&r1, sizeof(r1), (const void *)(x0 + 8));
+
+    return record_getsockname_user_addr((__s32)r0, r1);
 }
 
 SEC("kretprobe/__sys_getsockname")
@@ -533,7 +538,10 @@ int hideport_close_entry_direct(struct pt_regs *ctx)
 SEC("kprobe/__arm64_sys_close")
 int hideport_close_entry_arm64(struct pt_regs *ctx)
 {
-    const struct pt_regs *syscall_regs = (const struct pt_regs *)PT_REGS_PARM1(ctx);
+    __u64 x0 = PT_REGS_PARM1(ctx);
+    __u64 r0 = 0;
 
-    return forget_fd((__s32)syscall_regs->regs[0]);
+    bpf_probe_read_kernel(&r0, sizeof(r0), (const void *)x0);
+
+    return forget_fd((__s32)r0);
 }
