@@ -13,7 +13,14 @@
  */
 #include <linux/types.h>
 
-/* arm64 kernel struct pt_regs: only the fields read by this program. */
+/* arm64 kernel/user register frames: only regs[] is used by this program. */
+struct user_pt_regs {
+    __u64 regs[31];
+    __u64 sp;
+    __u64 pc;
+    __u64 pstate;
+};
+
 struct pt_regs {
     __u64 regs[31];
     __u64 sp;
