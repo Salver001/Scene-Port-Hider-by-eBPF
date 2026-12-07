@@ -25,8 +25,9 @@ if [[ -z "$LIBBPF_SRC" ]]; then
 fi
 
 if [[ ! -f "$VMLINUX_H" ]]; then
-    echo "Missing $VMLINUX_H. Generate it from the target device BTF first." >&2
-    exit 1
+    # No-BTF build: hideport.bpf.c only needs UAPI headers plus its own
+    # arm64 struct pt_regs definition, so a generated vmlinux.h is optional.
+    echo "Note: $VMLINUX_H not found; building without CO-RE (no-BTF build)."
 fi
 
 if [[ -z "$TARGET_CC" ]]; then

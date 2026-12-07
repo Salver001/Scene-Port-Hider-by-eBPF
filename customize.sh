@@ -29,43 +29,10 @@ calc_sha256() {
     echo "${line%% *}"
 }
 
-# ── Kernel BTF fingerprint verification (top-level, always runs) ──
-ui_print "- Installing Scene Port Hider by eBPF"
-
-expected_file="$MODPATH/kernel_btf.sha256"
-tmp_expected="${TMPDIR:-/dev}/hideSceneport_kernel_btf.sha256"
-current_btf="/sys/kernel/btf/vmlinux"
-
-# Try extracting from the zip if the file wasn't unpacked to MODPATH
-if [ ! -f "$expected_file" ] && [ -n "$ZIPFILE" ] && command -v unzip >/dev/null 2>&1; then
-    if unzip -p "$ZIPFILE" kernel_btf.sha256 > "$tmp_expected" 2>/dev/null && [ -s "$tmp_expected" ]; then
-        expected_file="$tmp_expected"
-    fi
-fi
-
-if [ ! -f "$expected_file" ]; then
-    abort "! No kernel BTF fingerprint (kernel_btf.sha256) found in module package. Rebuild the module with your device's BTF."
-fi
-
-read -r expected < "$expected_file"
-if [ -z "$expected" ]; then
-    abort "! Empty kernel BTF fingerprint in module package"
-fi
-
-if [ ! -r "$current_btf" ]; then
-    abort "! Cannot read $current_btf on this device"
-fi
-
-actual="$(calc_sha256 "$current_btf")" || abort "! Failed to calculate current kernel BTF fingerprint"
-
-ui_print "- Expected kernel BTF: $expected"
-ui_print "- Current  kernel BTF: $actual"
-
-if [ "$expected" != "$actual" ]; then
-    abort "! Kernel BTF mismatch. This module was built for another kernel/device."
-fi
-
-ui_print "- Kernel BTF matched"
+# ── No-BTF build: no kernel BTF fingerprint check ──
+# The eBPF object is built without CO-RE relocations, so it can be loaded on
+# kernels that do not provide /sys/kernel/btf/vmlinux.
+ui_print "- Installing Scene Port Hider by eBPF (no kernel BTF required)"
 ui_print "- Edit hideport.conf if your package or ports differ"
 
 rm -rf "$MODPATH/service.d" "$MODPATH/hide_scene_port.sh"
